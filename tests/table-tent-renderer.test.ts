@@ -116,4 +116,39 @@ describe('Table Stand & A4 QR Poster Renderer', () => {
     expect(previewSvg).toContain('--font-next-outfit');
     expect(previewSvg).toContain('id="preview-t7-cardClip"');
   });
+
+  it('renders dedicated circular target for NFC sticker with "Tap Your Phone Here to Open The Menu"', () => {
+    const configWithNfc = {
+      ...getDefaultTableTentConfig(),
+      showNfc: true,
+      nfcPrompt: 'Tap Your Phone Here to Open The Menu',
+      showSteps: true,
+    };
+
+    const ctx = {
+      restaurantName: 'BimBim Go',
+      tableName: 'Table 01',
+      qrDataUrl: sampleQr,
+      menzyLogoDataUrl: sampleMenzyLogo,
+      svgIdPrefix: 'bimbim-01',
+    };
+
+    const svgWithNfc = buildTableTentSvg(configWithNfc, ctx);
+    // Spot container and placement circle with dashed boundary
+    expect(svgWithNfc).toContain('id="bimbim-01-nfc-spot"');
+    expect(svgWithNfc).toContain('stroke-dasharray="4 3"');
+    expect(svgWithNfc).toContain('Tap Your Phone Here to Open The Menu');
+    // Step text adapts to include Tap
+    expect(svgWithNfc).toContain('01  Scan or Tap    •    02  Explore Menu    •    03  Order at Table');
+
+    // When disabled, NFC circle and prompt are omitted
+    const configNoNfc = {
+      ...configWithNfc,
+      showNfc: false,
+    };
+    const svgNoNfc = buildTableTentSvg(configNoNfc, ctx);
+    expect(svgNoNfc).not.toContain('id="bimbim-01-nfc-spot"');
+    expect(svgNoNfc).not.toContain('Tap Your Phone Here to Open The Menu');
+    expect(svgNoNfc).toContain('01  Scan QR    •    02  Explore Menu    •    03  Order at Table');
+  });
 });

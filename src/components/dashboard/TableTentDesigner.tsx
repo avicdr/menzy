@@ -540,6 +540,7 @@ export function TableTentDesigner({
                   available: Boolean(table.section),
                 },
                 { key: 'showSteps' as const, label: '3-Step Guide', available: true },
+                { key: 'showNfc' as const, label: 'NFC Sticker Spot', available: true },
                 {
                   key: 'showWifi' as const,
                   label: 'Free Wi-Fi Info',
@@ -567,6 +568,42 @@ export function TableTentDesigner({
               );
             })}
           </div>
+
+          {config.showNfc && (
+            <div className="pt-1.5 space-y-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-taupe-500">
+                NFC Tap Prompt
+              </label>
+              <input
+                type="text"
+                maxLength={60}
+                value={config.nfcPrompt ?? 'Tap Your Phone Here to Open The Menu'}
+                onChange={(e) => updateField('nfcPrompt', e.target.value)}
+                placeholder="Tap Your Phone Here to Open The Menu"
+                className="w-full px-3 py-2 rounded-xl border border-cream-300 bg-white text-xs text-espresso-900 focus:outline-none focus:ring-1 focus:ring-terracotta"
+              />
+              <div className="flex flex-wrap gap-1">
+                {[
+                  'Tap Your Phone Here to Open The Menu',
+                  'Tap Phone Here to Open Menu',
+                  'NFC Supported • Tap Phone Here',
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => updateField('nfcPrompt', preset)}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-cream-100 hover:bg-cream-200 text-espresso-800 border border-cream-200 transition-colors"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-taupe-500">
+                Prints a dedicated circular target zone for physical 25–30mm NFC tags with this guest instruction.
+              </p>
+            </div>
+          )}
+
           <p className="text-[10px] text-taupe-500 flex items-center gap-1 pt-0.5">
             <Sparkles className="w-3 h-3 text-terracotta shrink-0" />
             <span>

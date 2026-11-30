@@ -24,6 +24,8 @@ export interface TableTentConfig {
   showSection: boolean;
   showSteps: boolean;
   showWifi: boolean;
+  showNfc?: boolean;
+  nfcPrompt?: string;
 }
 
 export interface TableTentBrandContext {
@@ -61,6 +63,7 @@ export function getDefaultTableTentConfig(options?: {
   showLogo?: boolean;
   hasBanner?: boolean;
   hasWifi?: boolean;
+  showNfc?: boolean;
 }): TableTentConfig {
   return {
     format: 'TABLE_STAND',
@@ -75,6 +78,8 @@ export function getDefaultTableTentConfig(options?: {
     showSection: true,
     showSteps: true,
     showWifi: Boolean(options?.hasWifi),
+    showNfc: options?.showNfc ?? true,
+    nfcPrompt: 'Tap Your Phone Here to Open The Menu',
   };
 }
 
@@ -469,16 +474,18 @@ export function buildTableTentSvg(
     }
   }
 
-  // Reserve bottom space for steps, wifi, and mandatory Menzy logo footer so QR fits cleanly with zero overlap
+  // Reserve bottom space for steps, wifi, nfc spot, and mandatory Menzy logo footer so QR fits cleanly with zero overlap
+  const hasNfc = Boolean(config.showNfc);
   const footerReserve =
-    Math.round(68 * scale) +
+    Math.round(58 * scale) +
     (config.showWifi && ctx.wifiSsid ? Math.round(44 * scale) : 0) +
-    (config.showSteps ? Math.round(50 * scale) : 0);
+    (hasNfc ? Math.round(86 * scale) : 0) +
+    (config.showSteps ? Math.round(32 * scale) : 0);
 
-  const availableForQr = H - y - footerReserve - Math.round(26 * scale);
+  const availableForQr = H - y - footerReserve - Math.round(22 * scale);
   const qrBoxSize = Math.max(
-    Math.round(190 * scale),
-    Math.min(Math.round((isA4 ? 330 : 275) * scale), availableForQr)
+    Math.round(175 * scale),
+    Math.min(Math.round((isA4 ? 330 : 255) * scale), availableForQr)
   );
   const qrBoxX = W / 2 - qrBoxSize / 2;
   const qrBoxY = y + Math.max(Math.round(8 * scale), Math.round((availableForQr - qrBoxSize) / 2));
@@ -531,16 +538,67 @@ export function buildTableTentSvg(
     }
   }
 
-  let bottomY = qrBoxY + qrBoxSize + Math.round(34 * scale);
+  let bottomY = qrBoxY + qrBoxSize + Math.round(26 * scale);
 
   // Optional 3-step guest cue
   if (config.showSteps) {
-    const steps = ['01  Scan QR', '02  Explore Menu', '03  Order at Table'];
+    const steps = hasNfc
+      ? ['01  Scan or Tap', '02  Explore Menu', '03  Order at Table']
+      : ['01  Scan QR', '02  Explore Menu', '03  Order at Table'];
     const stepText = steps.join('    •    ');
     parts.push(
       `<text x="${W / 2}" y="${bottomY}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" fill-opacity="0.82" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(11.5 * scale)}" font-weight="600" letter-spacing="0.03em">${escapeXml(stepText)}</text>`
     );
-    bottomY += Math.round(32 * scale);
+    bottomY += Math.round(28 * scale);
+  }
+
+  // Optional NFC Sticker Placement Spot & "Tap Your Phone Here to Open The Menu"
+  if (hasNfc) {
+    const nfcRadius = Math.round(23 * scale);
+    const nfcCenterY = bottomY + nfcRadius + Math.round(2 * scale);
+    const nfcPromptText = config.nfcPrompt?.trim() || 'Tap Your Phone Here to Open The Menu';
+
+    parts.push(`<!-- NFC Sticker Placement Spot -->`);
+    parts.push(`<g id="${rawPrefix}-nfc-spot">`);
+    // Outer dashed placement ring for physical 25-30mm NFC sticker
+    parts.push(
+      `<circle cx="${W / 2}" cy="${nfcCenterY}" r="${nfcRadius}" fill="${palette.isDark ? 'rgba(255,255,255,0.05)' : palette.surfaceBg}" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Math.round(1.6 * scale)}" stroke-dasharray="${Math.round(4 * scale)} ${Math.round(3 * scale)}" />`
+    );
+    // Inner concentric guide ring
+    parts.push(
+      `<circle cx="${W / 2}" cy="${nfcCenterY}" r="${Math.round(nfcRadius * 0.72)}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Math.round(0.8 * scale)}" stroke-opacity="0.32" />`
+    );
+
+    // Alignment target crosshair tick marks at 4 quadrants
+    const nfcCx = W / 2;
+    const tick = Math.round(4 * scale);
+    const inTick = Math.round(1 * scale);
+    parts.push(
+      `<path d="M ${nfcCx} ${nfcCenterY - nfcRadius - tick} V ${nfcCenterY - nfcRadius + inTick} M ${nfcCx} ${nfcCenterY + nfcRadius - inTick} V ${nfcCenterY + nfcRadius + tick} M ${nfcCx - nfcRadius - tick} ${nfcCenterY} H ${nfcCx - nfcRadius + inTick} M ${nfcCx + nfcRadius - inTick} ${nfcCenterY} H ${nfcCx + nfcRadius + tick}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Math.round(1 * scale)}" stroke-opacity="0.55" />`
+    );
+
+    // Contactless radio wave arcs inside center of placement circle
+    for (const arc of [
+      { dx: -6, ry: 4, r: 5 },
+      { dx: -2, ry: 8, r: 10 },
+      { dx: 3, ry: 12, r: 15 },
+    ]) {
+      const ax = nfcCx + Math.round(arc.dx * scale);
+      const ary = Math.round(arc.ry * scale);
+      const ar = Math.round(arc.r * scale);
+      parts.push(
+        `<path d="M ${ax} ${nfcCenterY - ary} A ${ar} ${ar} 0 0 1 ${ax} ${nfcCenterY + ary}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Math.round(1.6 * scale)}" stroke-linecap="round" />`
+      );
+    }
+
+    // Instruction prompt placed directly below the circle (unobstructed when sticker is applied)
+    const promptY = nfcCenterY + nfcRadius + Math.round(15 * scale);
+    parts.push(
+      `<text x="${W / 2}" y="${promptY}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(11 * scale)}" font-weight="700" letter-spacing="0.01em">${escapeXml(nfcPromptText)}</text>`
+    );
+    parts.push(`</g>`);
+
+    bottomY = promptY + Math.round(28 * scale);
   }
 
   // Optional Free Wi-Fi Pill
