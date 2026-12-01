@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, ExternalLink, Loader2, Mail, ShieldCheck, X 
 import { trackConversionEvent } from '@/lib/analytics/events';
 import {
   FREE_TRIAL_DAYS,
+  LAUNCH_OFFER,
   TRIAL_PLAN,
   type PlanDefinition,
   type TrialPlanDefinition,
@@ -210,7 +211,16 @@ export function DashboardBillingTab({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-4 sm:gap-6 text-center w-full md:w-auto">
+        <div className="flex flex-wrap gap-3 sm:gap-5 text-center w-full md:w-auto">
+          <div className="flex-1 md:flex-none p-3 bg-white/10 rounded-2xl min-w-[90px] sm:min-w-[100px]">
+            <div className="text-2xl font-bold text-cream-100">
+              {billingUsage?.tablesCount ?? 0}
+              <span className="text-sm font-medium text-cream-300">
+                /{(billingUsage?.tableLimit ?? 0) > 1000 ? '30+' : billingUsage?.tableLimit ?? trialDef.tableLimit}
+              </span>
+            </div>
+            <div className="text-[10px] text-cream-300 uppercase">Tables Used</div>
+          </div>
           <div className="flex-1 md:flex-none p-3 bg-white/10 rounded-2xl min-w-[90px] sm:min-w-[100px]">
             <div className="text-2xl font-bold text-cream-100">
               {billingUsage?.remainingImageCredits ?? 0}
@@ -239,7 +249,7 @@ export function DashboardBillingTab({
             </span>
           </div>
           <p className="text-xs text-taupe-600">
-            Up to {trialDef.itemLimit} dishes, {trialDef.imageCreditsMonthly} custom 3D credits, and{' '}
+            Up to {trialDef.tableLimit} tables, {trialDef.itemLimit} dishes, {trialDef.imageCreditsMonthly} custom 3D credits, and{' '}
             {trialDef.aiQuestionsMonthly.toLocaleString()} AI diner queries during your 14-day onboarding trial.
           </p>
         </div>
@@ -263,15 +273,20 @@ export function DashboardBillingTab({
       </div>
 
       <div className="space-y-4 pt-2">
-        <div className="p-4 bg-white rounded-2xl border border-cream-200">
-          <h3 className="font-serif text-lg font-bold text-espresso-900">
-            Paid Subscription Tiers
-          </h3>
-          <p className="text-xs text-taupe-500">
-            {activeBillingCountry === 'US'
-              ? 'United States Dollar (USD $) monthly billing plans'
-              : 'India Rupee (INR ₹) monthly billing plans'}
-          </p>
+        <div className="p-4 bg-white rounded-2xl border border-cream-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="font-serif text-lg font-bold text-espresso-900">
+              Paid Subscription Tiers — Sized by Table Count
+            </h3>
+            <p className="text-xs text-taupe-500">
+              {activeBillingCountry === 'US'
+                ? 'United States Dollar (USD $) monthly billing plans (10, 25, or 30+ tables)'
+                : 'India Rupee (INR ₹) monthly billing plans (10, 25, or 30+ tables)'}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold uppercase tracking-wider text-emerald-800 shrink-0 w-fit">
+            {LAUNCH_OFFER.badge}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -285,19 +300,33 @@ export function DashboardBillingTab({
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                     <h4 className="font-serif text-lg font-bold text-espresso-900">{plan.name}</h4>
-                    {isCurrent && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-terracotta bg-terracotta-50 px-2 py-0.5 rounded-full">
-                        Current
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-espresso-800 bg-cream-100 border border-cream-200 px-2 py-0.5 rounded-full">
+                        {plan.tableLimit > 1000 ? '30+ Tables' : `${plan.tableLimit} Tables`}
                       </span>
-                    )}
+                      {isCurrent && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-terracotta bg-terracotta-50 px-2 py-0.5 rounded-full">
+                          Current
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <del className="text-xs font-medium text-taupe-400 line-through">
+                      {plan.originalPriceFormatted}
+                    </del>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      {plan.discountPercent}% OFF
+                    </span>
                   </div>
                   <div className="text-2xl font-bold text-espresso-900 mb-4">
                     {plan.monthlyPriceFormatted}
                   </div>
 
                   <ul className="space-y-2 text-xs text-taupe-600 mb-6">
+                    <li className="font-semibold text-espresso-900">• {plan.tableLimitLabel}</li>
                     <li>
                       • Up to {plan.itemLimit > 1000 ? 'Unlimited' : plan.itemLimit} menu dishes
                     </li>

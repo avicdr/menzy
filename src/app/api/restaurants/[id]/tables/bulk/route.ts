@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
+import prisma from '@/lib/db/prisma';
 import { createTenantAccessDeniedResponse, verifyRestaurantOwnerAccess } from '@/lib/auth/tenant-verify';
 import { bulkCreateRestaurantTables } from '@/lib/tables/table-service';
+import { checkTableLimitAllowance } from '@/lib/payments/plans';
 import { normalizeSiteUrl } from '@/lib/seo';
 
 export async function POST(
@@ -23,6 +25,28 @@ export async function POST(
     const parsedCount = parseInt(count, 10);
     if (isNaN(parsedCount) || parsedCount < 1 || parsedCount > 50) {
       return NextResponse.json({ error: 'Count must be between 1 and 50.' }, { status: 400 });
+    }
+
+    // Enforce active plan's table limit (10 Starter / 25 Growth & Trial / Unlimited Pro 30+)
+    const currentTableCount = await prisma.restaurantTable.count({
+      where: { restaurantId: id, isArchived: false },
+    });
+    const limitCheck = checkTableLimitAllowance({
+      planKey: auth.access?.planKey,
+      country: auth.restaurant.organization?.billingCountry || auth.restaurant.country,
+      currentTableCount,
+      tablesToAdd: parsedCount,
+    });
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: limitCheck.error,
+          code: 'TABLE_LIMIT_EXCEEDED',
+          tableLimit: limitCheck.limit,
+          currentTables: currentTableCount,
+        },
+        { status: 403 }
+      );
     }
 
     const created = await bulkCreateRestaurantTables({

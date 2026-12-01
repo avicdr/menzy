@@ -3,6 +3,7 @@ import { OrderStatus } from '@prisma/client';
 import prisma from '@/lib/db/prisma';
 import { createTenantAccessDeniedResponse, verifyRestaurantOwnerAccess } from '@/lib/auth/tenant-verify';
 import { buildSignedTableQrToken, createRestaurantTable } from '@/lib/tables/table-service';
+import { checkTableLimitAllowance, getPlanDefinitionByKey } from '@/lib/payments/plans';
 import { normalizeSiteUrl } from '@/lib/seo';
 
 const ACTIVE_TABLE_ORDER_STATUSES: OrderStatus[] = [
@@ -110,11 +111,20 @@ export async function GET(
       };
     });
 
+    const planCountry: 'IN' | 'US' =
+      String(auth.restaurant.organization?.billingCountry || auth.restaurant.country || 'IN').toUpperCase() === 'US'
+        ? 'US'
+        : 'IN';
+    const currentPlan = getPlanDefinitionByKey(auth.access?.planKey, planCountry);
+
     return NextResponse.json(
       {
         tables: formatted,
         totalTables: formatted.length,
         activeTablesCount,
+        tableLimit: currentPlan.tableLimit,
+        tableLimitLabel: currentPlan.tableLimitLabel,
+        planName: currentPlan.name,
       },
       { headers: { 'Cache-Control': 'private, no-store, max-age=0' } }
     );
@@ -158,6 +168,28 @@ export async function POST(
       return NextResponse.json(
         { error: `A table named "${name.trim()}" already exists in this restaurant.` },
         { status: 400 }
+      );
+    }
+
+    // Enforce active plan's table limit (10 Starter / 25 Growth & Trial / Unlimited Pro 30+)
+    const currentTableCount = await prisma.restaurantTable.count({
+      where: { restaurantId: id, isArchived: false },
+    });
+    const limitCheck = checkTableLimitAllowance({
+      planKey: auth.access?.planKey,
+      country: auth.restaurant.organization?.billingCountry || auth.restaurant.country,
+      currentTableCount,
+      tablesToAdd: 1,
+    });
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: limitCheck.error,
+          code: 'TABLE_LIMIT_EXCEEDED',
+          tableLimit: limitCheck.limit,
+          currentTables: currentTableCount,
+        },
+        { status: 403 }
       );
     }
 

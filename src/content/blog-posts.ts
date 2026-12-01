@@ -103,13 +103,13 @@ export const BLOG_POSTS: BlogArticle[] = [
         ],
       },
       {
-        heading: 'Predictable local INR pricing without steep USD conversion fees',
+        heading: 'Predictable table-based INR pricing without steep USD conversion fees',
         paragraphs: [
-          'Many global SaaS menu tools charge US dollar tiers tailored for North American ticket averages. Indian cafés, quick-service spots, and multi-outlet dining rooms benefit from clear regional INR plans starting at ₹999/month.',
+          'Many global SaaS menu tools charge US dollar tiers tailored for North American ticket averages. Indian cafés, quick-service spots, and multi-outlet dining rooms benefit from clear regional INR plans sized by table count (10, 25, or 30+ tables), with 50% off launch rates starting at ₹999/month (reg. ₹1,998/month) for the first 250 restaurants.',
         ],
         bullets: [
-          'Starter plans covering up to 50 dishes, 15 custom 3D image credits/mo, and 1,000 AI diner queries/mo.',
-          'Growth and Pro tiers scaling to unlimited dishes, 100 custom 3D image credits/mo, and 6,000 AI queries/mo.',
+          'Starter (up to 10 tables): ₹999/mo launch offer (reg. ₹1,998/mo), 50 dishes, 15 custom 3D credits/mo, and 1,000 AI diner queries/mo.',
+          'Growth (up to 25 tables): ₹1,799/mo (reg. ₹3,598/mo) and Pro (30+ tables): ₹2,699/mo (reg. ₹5,398/mo) scaling to unlimited dishes and 6,000 AI queries/mo.',
           'Transparent monthly billing in INR via Razorpay without surprise foreign-exchange markups.',
         ],
       },
@@ -124,7 +124,7 @@ export const BLOG_POSTS: BlogArticle[] = [
       {
         question: 'How much does Menzy cost in India?',
         answer:
-          'Menzy plans in India start at ₹999/month (Starter), ₹1,799/month (Growth), and ₹2,699/month (Pro), billed transparently in INR.',
+          'Under our 50% off offer for the first 250 restaurants, Menzy India plans start at ₹999/month (Starter, up to 10 tables, reg. ₹1,998), ₹1,799/month (Growth, up to 25 tables, reg. ₹3,598), and ₹2,699/month (Pro, 30+ tables, reg. ₹5,398).',
       },
       {
         question: 'Does Menzy support GST tax configuration on table orders?',

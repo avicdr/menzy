@@ -208,21 +208,39 @@ describe('Razorpay Webhook Signature Verification, Checkout Verification & Idemp
     expect(creditSum._sum.delta).toBe(PLAN_CATALOG.IN_STARTER.imageCreditsMonthly);
   });
 
-  it('exposes configured Menzy India pricing tiers (999, 1799, 2699) and updated IN/US allowances', () => {
+  it('exposes configured Menzy India pricing tiers (999, 1799, 2699) with 50% launch offer and table limits (10, 25, 30+)', () => {
     expect(PLAN_CATALOG.IN_STARTER.priceMinor).toBe(99900);
     expect(PLAN_CATALOG.IN_STARTER.monthlyPriceFormatted).toBe('₹999/mo');
+    expect(PLAN_CATALOG.IN_STARTER.originalPriceMinor).toBe(199800);
+    expect(PLAN_CATALOG.IN_STARTER.originalPriceFormatted).toBe('₹1,998/mo');
+    expect(PLAN_CATALOG.IN_STARTER.discountPercent).toBe(50);
+
     expect(PLAN_CATALOG.IN_GROWTH.priceMinor).toBe(179900);
     expect(PLAN_CATALOG.IN_GROWTH.monthlyPriceFormatted).toBe('₹1,799/mo');
+    expect(PLAN_CATALOG.IN_GROWTH.originalPriceMinor).toBe(359800);
+    expect(PLAN_CATALOG.IN_GROWTH.originalPriceFormatted).toBe('₹3,598/mo');
+
     expect(PLAN_CATALOG.IN_PRO.priceMinor).toBe(269900);
     expect(PLAN_CATALOG.IN_PRO.monthlyPriceFormatted).toBe('₹2,699/mo');
+    expect(PLAN_CATALOG.IN_PRO.originalPriceMinor).toBe(539800);
+    expect(PLAN_CATALOG.IN_PRO.originalPriceFormatted).toBe('₹5,398/mo');
 
     for (const prefix of ['IN', 'US'] as const) {
+      const starter = PLAN_CATALOG[`${prefix}_STARTER`];
+      expect(starter.tableLimit).toBe(10);
+      expect(starter.originalPriceMinor).toBe(starter.priceMinor * 2);
+
       const growth = PLAN_CATALOG[`${prefix}_GROWTH`];
+      expect(growth.tableLimit).toBe(25);
+      expect(growth.originalPriceMinor).toBe(growth.priceMinor * 2);
       expect(growth.itemLimit).toBe(100);
       expect(growth.imageCreditsMonthly).toBe(40);
       expect(growth.aiQuestionsMonthly).toBe(3000);
 
       const pro = PLAN_CATALOG[`${prefix}_PRO`];
+      expect(pro.tableLimit).toBeGreaterThan(1000);
+      expect(pro.tableLimitLabel).toContain('30+');
+      expect(pro.originalPriceMinor).toBe(pro.priceMinor * 2);
       expect(pro.itemLimit).toBeGreaterThan(1000);
       expect(pro.imageCreditsMonthly).toBe(100);
       expect(pro.aiQuestionsMonthly).toBe(6000);

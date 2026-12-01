@@ -97,6 +97,12 @@ export function TablesManagementView({
     : null;
 
   const [tables, setTables] = useState<TableRow[]>(() => initialTablesEntry?.data ?? []);
+  const [tablePlanMeta, setTablePlanMeta] = useState<{
+    tableLimit: number;
+    tableLimitLabel: string;
+    planName: string;
+  } | null>(null);
+  const [limitError, setLimitError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'available'>('all');
   const [loading, setLoading] = useState<boolean>(() => !initialTablesEntry);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -240,7 +246,18 @@ export function TablesManagementView({
         const data = await res.json();
         const nextTables: TableRow[] = data.tables || [];
         writeSessionCache(cacheKeys.tables(targetRestaurantId), nextTables);
-        return { expired: false as const, tables: nextTables };
+        return {
+          expired: false as const,
+          tables: nextTables,
+          planMeta:
+            typeof data.tableLimit === 'number'
+              ? {
+                  tableLimit: data.tableLimit,
+                  tableLimitLabel: data.tableLimitLabel || `Up to ${data.tableLimit} tables`,
+                  planName: data.planName || 'Current Plan',
+                }
+              : null,
+        };
       });
 
       if (result.expired) {
@@ -251,6 +268,9 @@ export function TablesManagementView({
 
       if (restaurant?.id === targetRestaurantId) {
         setTables(result.tables);
+        if (result.planMeta) {
+          setTablePlanMeta(result.planMeta);
+        }
         loadedRestaurantIdRef.current = targetRestaurantId;
       }
     } catch (err: any) {
@@ -361,8 +381,14 @@ export function TablesManagementView({
         onSubscriptionExpired?.(data);
         return;
       }
+      if (res.status === 403 && data.code === 'TABLE_LIMIT_EXCEEDED') {
+        setIsCreateModalOpen(false);
+        setLimitError(data.error || 'Table limit reached on your current plan.');
+        return;
+      }
       if (!res.ok) throw new Error(data.error || 'Failed to create table');
 
+      setLimitError(null);
       setIsCreateModalOpen(false);
       setTableName('');
       removeSessionCache(cacheKeys.qrExport(restaurant.id));
@@ -399,8 +425,14 @@ export function TablesManagementView({
         onSubscriptionExpired?.(data);
         return;
       }
+      if (res.status === 403 && data.code === 'TABLE_LIMIT_EXCEEDED') {
+        setIsBulkModalOpen(false);
+        setLimitError(data.error || 'Table limit reached on your current plan.');
+        return;
+      }
       if (!res.ok) throw new Error(data.error || 'Failed to bulk generate tables');
 
+      setLimitError(null);
       setIsBulkModalOpen(false);
       removeSessionCache(cacheKeys.qrExport(restaurant.id));
       setExportData(null);
@@ -655,6 +687,35 @@ export function TablesManagementView({
         </div>
       </div>
 
+      {/* Table Plan Limit Reached Notice */}
+      {limitError && (
+        <div
+          role="alert"
+          className="p-4 bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <span>{limitError}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href={`/dashboard/${restaurant.id}?tab=billing`}
+              className="px-3.5 py-1.5 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <span>Upgrade Plan</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setLimitError(null)}
+              className="px-2.5 py-1.5 rounded-xl bg-white border border-amber-200 text-amber-900 text-xs font-semibold hover:bg-amber-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Success Notification */}
       {successMsg && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-center gap-2 animate-fade-in shadow-xs">
@@ -666,9 +727,31 @@ export function TablesManagementView({
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 bg-white rounded-2xl border border-cream-200 shadow-soft">
-          <span className="text-[10px] font-semibold text-taupe-500 uppercase tracking-wider">Total Dining Tables</span>
-          <div className="text-3xl font-bold font-mono text-espresso-900 mt-1">{tables.length}</div>
-          <div className="text-xs text-taupe-400 mt-1">Configured for {restaurant.displayName}</div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold text-taupe-500 uppercase tracking-wider">Total Dining Tables</span>
+            {tablePlanMeta && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cream-100 text-espresso-800 border border-cream-200">
+                {tablePlanMeta.tableLimit > 1000 ? '30+ Tables' : `Max ${tablePlanMeta.tableLimit}`}
+              </span>
+            )}
+          </div>
+          <div className="text-3xl font-bold font-mono text-espresso-900 mt-1">
+            {tables.length}
+            {tablePlanMeta && tablePlanMeta.tableLimit <= 1000 && (
+              <span className="text-base font-medium text-taupe-400"> / {tablePlanMeta.tableLimit}</span>
+            )}
+          </div>
+          <div className="text-xs text-taupe-400 mt-1 flex items-center justify-between gap-2">
+            <span>{tablePlanMeta ? `${tablePlanMeta.planName} allowance` : `Configured for ${restaurant.displayName}`}</span>
+            {tablePlanMeta && tablePlanMeta.tableLimit <= 1000 && tables.length >= tablePlanMeta.tableLimit && (
+              <Link
+                href={`/dashboard/${restaurant.id}?tab=billing`}
+                className="font-semibold text-terracotta hover:underline shrink-0"
+              >
+                Upgrade
+              </Link>
+            )}
+          </div>
         </div>
 
         <div className="p-5 bg-white rounded-2xl border border-cream-200 shadow-soft">
@@ -1346,7 +1429,7 @@ export function TablesManagementView({
                   <div
                     role="img"
                     aria-label={`${exportData.restaurantName} — ${t.name}`}
-                    className="w-full max-w-[240px] rounded-xl shadow-sm border border-black/10 overflow-hidden bg-white [&>svg]:w-full [&>svg]:h-auto [&>svg]:block"
+                    className="w-full max-w-[240px] shadow-sm border border-black/10 overflow-hidden bg-white [&>svg]:w-full [&>svg]:h-auto [&>svg]:block"
                     dangerouslySetInnerHTML={{ __html: cardSvg }}
                   />
                 </div>

@@ -145,7 +145,7 @@ export async function resolveRazorpayPlanId(
       name: `Menzy ${plan.name}`,
       amount: plan.priceMinor,
       currency: plan.currency,
-      description: `${plan.itemLimit > 1000 ? 'Unlimited' : plan.itemLimit} dishes, ${plan.imageCreditsMonthly} image credits/mo, ${plan.aiQuestionsMonthly.toLocaleString()} AI queries/mo`,
+      description: `${plan.tableLimitLabel}, ${plan.itemLimit > 1000 ? 'Unlimited' : plan.itemLimit} dishes, ${plan.imageCreditsMonthly} image credits/mo, ${plan.aiQuestionsMonthly.toLocaleString()} AI queries/mo`,
     },
     notes: {
       planKey: plan.key,

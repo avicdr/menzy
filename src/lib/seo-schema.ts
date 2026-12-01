@@ -91,7 +91,8 @@ export function buildSoftwareApplicationSchema(options?: {
   if (options?.pricingPlans && options.pricingPlans.length > 0) {
     schema.offers = options.pricingPlans.map((plan) => ({
       '@type': 'Offer',
-      name: plan.name,
+      name: `${plan.name} — ${plan.tableLimitLabel}`,
+      description: `${plan.tableLimitLabel} — 50% off for first 250 restaurants (regular ${plan.originalPriceFormatted}).`,
       price: (plan.priceMinor / 100).toFixed(2),
       priceCurrency: plan.currency,
       priceSpecification: {

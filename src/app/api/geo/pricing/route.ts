@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPlansForCountry, TRIAL_PLAN } from '@/lib/payments/plans';
+import { getPlansForCountry, LAUNCH_OFFER, TRIAL_PLAN } from '@/lib/payments/plans';
 import { SUPPORT_EMAIL } from '@/lib/support/contact';
 import { detectRegionFromTimezoneAndLocale } from '@/lib/geo/region-shared';
 import { resolveVisitorRegion } from '@/lib/geo/region-server';
@@ -23,6 +23,7 @@ export async function GET(req: Request) {
     {
       region,
       authoritative: geo.authoritative,
+      launchOffer: LAUNCH_OFFER,
       trialPlan: TRIAL_PLAN,
       plans: getPlansForCountry(region),
       supportEmail: SUPPORT_EMAIL,

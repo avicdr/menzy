@@ -167,9 +167,9 @@ export function LandingPageClient({ authoritativeGeo, initialPlans, freeTrialEna
         <section className="pricing-section">
           <div className="marketing-frame">
             <div className="statement-header pricing-intro">
-              <p className="section-kicker">Plans for real service teams</p>
-              <h2>Start small. Keep the system clear.</h2>
-              <p className="section-intro">Regional monthly plans in INR and USD, with no per-order commission.</p>
+              <p className="section-kicker">50% OFF for First 250 Restaurants</p>
+              <h2>Plans sized for 10, 25, or 30+ tables.</h2>
+              <p className="section-intro">Regular rates slashed 50% for the first 250 restaurants in INR and USD, with zero per-order commission.</p>
             </div>
           </div>
           <PricingCardsClient authoritativeGeo={authoritativeGeo} initialPlans={initialPlans} freeTrialEnabled={freeTrialEnabled} sectionId="pricing" eyebrow="" heading="" subheading="" />

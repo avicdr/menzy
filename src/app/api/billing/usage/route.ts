@@ -2,10 +2,12 @@ import { NextResponse } from 'next/server';
 import { createOwnerAccessDeniedResponse, requireRestaurantAccess } from '@/lib/auth/owner-auth';
 import prisma from '@/lib/db/prisma';
 import {
+  LAUNCH_OFFER,
   PLAN_CATALOG,
   PlanKey,
   TRIAL_PLAN,
   TRIAL_PLAN_KEY,
+  getPlanDefinitionByKey,
   getPlansForCountry,
 } from '@/lib/payments/plans';
 import { evaluateOrganizationAccess } from '@/lib/billing/subscription-access';
@@ -39,7 +41,7 @@ export async function GET(req: Request) {
     const hasLoadedGrants = Array.isArray(auth.restaurant.organization?.entitlements);
     const preloadedGrants = auth.restaurant.organization?.entitlements ?? [];
 
-    const [subscriptionResult, creditSum, chatQueriesThisMonth, activeGrants] = await Promise.all([
+    const [subscriptionResult, creditSum, chatQueriesThisMonth, activeGrants, tablesCount] = await Promise.all([
       hasLoadedSubscriptions
         ? Promise.resolve(preloadedSubscription)
         : prisma.subscription.findUnique({ where: { organizationId: orgId } }),
@@ -63,6 +65,9 @@ export async function GET(req: Request) {
               expirationDate: { gt: now },
             },
           }),
+      prisma.restaurantTable.count({
+        where: { restaurantId: auth.restaurant.id, isArchived: false },
+      }),
     ]);
 
     const subscription = subscriptionResult || null;
@@ -85,16 +90,10 @@ export async function GET(req: Request) {
       (g: any) => g.grantType === 'COMPLIMENTARY_PLAN' && g.tierOrValue
     );
     const effectivePlanKey = complimentaryGrant?.tierOrValue || subscription?.planKey || TRIAL_PLAN_KEY;
-    const catalogPlan =
-      effectivePlanKey !== TRIAL_PLAN_KEY ? PLAN_CATALOG[effectivePlanKey as PlanKey] : undefined;
-    const normalizedComplimentaryKey = complimentaryGrant?.tierOrValue
-      ? (`${billingCountry}_${String(complimentaryGrant.tierOrValue).replace(/^(IN|US)_/, '')}` as PlanKey)
-      : undefined;
+    const resolvedPlan = getPlanDefinitionByKey(effectivePlanKey, billingCountry);
     const resolvedPaidPlan =
-      catalogPlan && catalogPlan.country === billingCountry
-        ? catalogPlan
-        : normalizedComplimentaryKey
-        ? PLAN_CATALOG[normalizedComplimentaryKey]
+      resolvedPlan.key !== TRIAL_PLAN_KEY && resolvedPlan.country === billingCountry
+        ? resolvedPlan
         : undefined;
 
     const isTrial = !resolvedPaidPlan && (effectivePlanKey === TRIAL_PLAN_KEY || access.isTrial);
@@ -109,11 +108,15 @@ export async function GET(req: Request) {
       {
         plan,
         trialPlan: TRIAL_PLAN,
+        launchOffer: LAUNCH_OFFER,
         isTrial,
         access,
         billingCountry,
         availablePlans,
         subscription,
+        tablesCount,
+        tableLimit: plan.tableLimit,
+        tableLimitLabel: plan.tableLimitLabel,
         remainingImageCredits: Math.max(0, remainingImageCredits),
         chatQueriesThisMonth,
         maxChatQueries: (plan?.aiQuestionsMonthly || TRIAL_PLAN.aiQuestionsMonthly) + bonusQuestions,

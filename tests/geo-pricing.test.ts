@@ -152,6 +152,10 @@ describe('Geolocation-Based Regional Pricing & Enforcement', () => {
     expect(inData.authoritative).toBe(true);
     expect(inData.plans.map((p: any) => p.key)).toEqual(['IN_STARTER', 'IN_GROWTH', 'IN_PRO']);
     expect(inData.plans.every((p: any) => p.country === 'IN' && p.currency === 'INR')).toBe(true);
+    expect(inData.launchOffer.discountPercent).toBe(50);
+    expect(inData.launchOffer.maxRestaurants).toBe(250);
+    expect(inData.plans.map((p: any) => p.tableLimit)).toEqual([10, 25, 9999]);
+    expect(inData.plans.every((p: any) => p.originalPriceMinor === p.priceMinor * 2)).toBe(true);
 
     // US visitor attempting to inspect India prices via ?tz=Asia/Kolkata
     const usReq = new Request('http://localhost/api/geo/pricing?tz=Asia/Kolkata&locale=en-IN', {

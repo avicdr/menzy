@@ -16,25 +16,25 @@ import { getFreeTrialEnabled } from '@/lib/billing/subscription-access';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = generateSEOMetadata({
-  title: 'Digital Menu Software Pricing — Menzy',
-  description: 'Transparent monthly restaurant SaaS pricing for Starter, Growth, and Pro plans. Zero per-order commissions, regional currency billing, and predictable AI allowances.',
+  title: 'Digital Menu Software Pricing (10, 25 & 30+ Tables) — Menzy',
+  description: 'Simple table-based pricing for 10 tables, 25 tables, and 30+ tables — 50% off for the first 250 restaurants. Zero per-order commissions and regional INR/USD billing.',
   path: '/pricing',
   keywords: ['digital menu software pricing', 'qr menu software pricing', 'restaurant table ordering pricing', 'Menzy plans'],
 });
 
 const PRICING_FAQS = [
-  { question: 'How does the 14-day free Trial plan work?', answer: 'Every new venue signup or claimed demo starts automatically on our 14-day free Trial plan with zero card or payment method required. Once the 14 days end, ordering and dashboard features pause until you buy a Starter, Growth, or Pro subscription inside the Billing panel.' },
-  { question: 'Does Menzy charge per-order commission fees?', answer: 'No. Menzy operates strictly on predictable flat monthly plans billed via Razorpay. You keep 100% of every table order placed through your digital menu.' },
+  { question: 'How does the 50% off offer for the first 250 restaurants work?', answer: 'Our launch offer gives the first 250 restaurants 50% off standard monthly rates across all table tiers — Starter (10 tables), Growth (25 tables), and Pro (30+ tables). Standard prices are slashed in half on every plan card.' },
+  { question: 'How does the 14-day free Trial plan work?', answer: 'Every new venue signup or claimed demo starts automatically on our 14-day free Trial plan with up to 25 tables and zero card required. Once the 14 days end, ordering and dashboard features pause until you activate a paid subscription inside Billing.' },
+  { question: 'Does Menzy charge per-order commission fees?', answer: 'No. Menzy operates strictly on predictable flat monthly plans billed via Razorpay based on table count (10, 25, or 30+ tables). You keep 100% of every table order placed through your digital menu.' },
   { question: 'Who can I contact for setup or onboarding queries?', answer: `For setup assistance, demo menu migration, or billing help, email our setup support team at ${SUPPORT_EMAIL_DISPLAY}.` },
   { question: 'Are canonical 3D dish illustrations counted against monthly image credits?', answer: 'No. Reusing verified food artwork from the shared canonical library is included across all plans. Monthly custom 3D credits are only used when generating bespoke new illustrations.' },
-  { question: 'Can we upgrade or change plans as our dining room grows?', answer: 'Yes. Upgrade anytime inside your owner console Billing tab to unlock higher dish capacities, custom theme styling, pairing recommendations, and larger AI query allowances.' },
-  { question: 'What is included with every plan?', answer: 'Every plan includes Gemini Vision OCR menu extraction, mobile-first table QR menus, per-table QR studio printing tools, dietary labels, and kitchen order terminal access.' },
+  { question: 'Can we upgrade as we add more tables?', answer: 'Yes. Start on 10 tables (Starter), move up to 25 tables (Growth), or unlock 30+ / unlimited tables (Pro) anytime inside your owner console Billing tab.' },
 ];
 
 const tierNotes = [
-  ['Starter', 'For a focused menu and a single venue: 50 dishes, signed QR tents, curated presets, and essential analytics.'],
-  ['Growth', 'For a busy dining room: 100 dishes, custom brand controls, pairing recommendations, and advanced insights.'],
-  ['Pro', 'For larger menus and hospitality groups: unlimited dishes, multiple menus, and higher monthly AI allowances.'],
+  ['Starter · Up to 10 tables', '50% off launch offer for cafes and small dining rooms with up to 10 tables: 50 dishes, signed QR & NFC tents, and essential analytics.'],
+  ['Growth · Up to 25 tables', '50% off launch offer for busy dining rooms with up to 25 tables: 100 dishes, custom brand controls, pairing recommendations, and advanced insights.'],
+  ['Pro · 30+ tables', '50% off launch offer for larger restaurants and hospitality groups with 30+ tables: unlimited tables, unlimited dishes, multiple menus, and top AI allowances.'],
 ];
 
 export default async function PricingPage() {
@@ -58,11 +58,11 @@ export default async function PricingPage() {
             <div className="pricing-hero-copy">
               <nav aria-label="Breadcrumb" className="subpage-breadcrumb"><Link href="/">Home</Link><ChevronRight size={13} aria-hidden="true" /><span>Pricing</span></nav>
               <p className="eyebrow"><span className="eyebrow-mark" /> Plans for real service teams</p>
-              <h1>Start small.<br /><em>Keep the system clear.</em></h1>
-              <p>Regional monthly plans in INR and USD, with no per-order commission.</p>
+              <h1>Priced for 10, 25,<br /><em>or 30+ tables.</em></h1>
+              <p>50% off for the first 250 restaurants in INR and USD, with zero per-order commission.</p>
             </div>
             <div className="subpage-signal" aria-label="Menzy pricing overview">
-              <div className="signal-head"><span>Menzy pricing</span><span>Clear &amp; predictable</span></div>
+              <div className="signal-head"><span>Menzy pricing</span><span>50% OFF • First 250</span></div>
               <div className="signal-line" />
               <div className="signal-cards-grid">
                 <div className="signal-card">
@@ -70,8 +70,8 @@ export default async function PricingPage() {
                     <span className="signal-index">01</span>
                     <ArrowRight size={14} aria-hidden="true" />
                   </div>
-                  <b>{freeTrialEnabled ? '14-day free trial' : 'Choose a monthly plan'}</b>
-                  <small>{freeTrialEnabled ? 'Instant access with zero card or payment method required.' : 'Free trials are paused; activate a plan from Billing.'}</small>
+                  <b>{freeTrialEnabled ? '50% off first 250' : '50% off launch offer'}</b>
+                  <small>{freeTrialEnabled ? 'Standard rates slashed in half, plus 14-day free trial with no card needed.' : 'Regular rates crossed out for the first 250 restaurants.'}</small>
                 </div>
                 <div className="signal-card">
                   <div className="signal-card-top">
@@ -86,8 +86,8 @@ export default async function PricingPage() {
                     <span className="signal-index">03</span>
                     <ArrowRight size={14} aria-hidden="true" />
                   </div>
-                  <b>Predictable scaling</b>
-                  <small>Upgrade dish limits, custom themes &amp; AI capacity anytime.</small>
+                  <b>Scale by table count</b>
+                  <small>Pick 10 tables, 25 tables, or 30+ tables and upgrade anytime.</small>
                 </div>
               </div>
             </div>
