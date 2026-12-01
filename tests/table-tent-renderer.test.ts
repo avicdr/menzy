@@ -117,7 +117,7 @@ describe('Table Stand & A4 QR Poster Renderer', () => {
     expect(previewSvg).toContain('id="preview-t7-cardClip"');
   });
 
-  it('renders dedicated circular target for NFC sticker with "Tap Your Phone Here to Open The Menu"', () => {
+  it('renders dedicated circular 2.5 cm target for NFC sticker with sharp page corners and uniform margins', () => {
     const configWithNfc = {
       ...getDefaultTableTentConfig(),
       showNfc: true,
@@ -133,15 +133,34 @@ describe('Table Stand & A4 QR Poster Renderer', () => {
       svgIdPrefix: 'bimbim-01',
     };
 
-    const svgWithNfc = buildTableTentSvg(configWithNfc, ctx);
-    // Spot container and placement circle with dashed boundary
-    expect(svgWithNfc).toContain('id="bimbim-01-nfc-spot"');
-    expect(svgWithNfc).toContain('stroke-dasharray="4 3"');
-    expect(svgWithNfc).toContain('Tap Your Phone Here to Open The Menu');
-    // Step text adapts to include Tap
-    expect(svgWithNfc).toContain('01  Scan or Tap    •    02  Explore Menu    •    03  Order at Table');
+    // 1. Table Stand (105mm wide, viewWidth=600 -> 25mm = 142.86 units -> r=71.43)
+    const standSvg = buildTableTentSvg({ ...configWithNfc, format: 'TABLE_STAND' }, ctx);
+    expect(standSvg).toContain('id="bimbim-01-nfc-spot"');
+    expect(standSvg).toContain('data-nfc-diameter-mm="25"');
+    expect(standSvg).toContain('Tap Your Phone Here to Open The Menu');
+    expect(standSvg).toContain('01  Scan or Tap    •    02  Explore Menu    •    03  Order at Table');
+    // Sharp page corners (no rx on card clipPath or page frame)
+    expect(standSvg).toContain('<clipPath id="bimbim-01-cardClip"><rect x="0" y="0" width="600" height="850" /></clipPath>');
+    // Uniform 24-unit outer margin around all 4 edges of Table Stand
+    expect(standSvg).toContain('<rect x="24" y="24" width="552" height="802" fill="none"');
+    // Verify exact 25mm (2.5 cm) physical diameter on Table Stand
+    const standCircleMatch = standSvg.match(/data-nfc-diameter-mm="25"><circle[^>]*\sr="([0-9.]+)"/);
+    expect(standCircleMatch).not.toBeNull();
+    const standDiameterMm = (2 * parseFloat(standCircleMatch![1]) / 600) * 105;
+    expect(standDiameterMm).toBeCloseTo(25, 1);
+    // Subtitle preserves full second line without single-word truncation
+    expect(standSvg).toContain('straight to our kitchen.');
 
-    // When disabled, NFC circle and prompt are omitted
+    // 2. A4 Poster (210mm wide, viewWidth=840 -> 25mm = 100 units -> r=50)
+    const a4Svg = buildTableTentSvg({ ...configWithNfc, format: 'A4_POSTER' }, ctx);
+    expect(a4Svg).toContain('<clipPath id="bimbim-01-cardClip"><rect x="0" y="0" width="840" height="1188" /></clipPath>');
+    expect(a4Svg).toContain('<rect x="34" y="34" width="772" height="1120" fill="none"');
+    const a4CircleMatch = a4Svg.match(/data-nfc-diameter-mm="25"><circle[^>]*\sr="([0-9.]+)"/);
+    expect(a4CircleMatch).not.toBeNull();
+    const a4DiameterMm = (2 * parseFloat(a4CircleMatch![1]) / 840) * 210;
+    expect(a4DiameterMm).toBeCloseTo(25, 1);
+
+    // 3. When disabled, NFC circle and prompt are omitted
     const configNoNfc = {
       ...configWithNfc,
       showNfc: false,

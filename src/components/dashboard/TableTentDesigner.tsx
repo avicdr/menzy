@@ -599,7 +599,7 @@ export function TableTentDesigner({
                 ))}
               </div>
               <p className="text-[10px] text-taupe-500">
-                Prints a dedicated circular target zone for physical 25–30mm NFC tags with this guest instruction.
+                Prints an exact 2.5 cm (25 mm) circular target zone for NFC stickers with this guest instruction.
               </p>
             </div>
           )}
@@ -632,7 +632,7 @@ export function TableTentDesigner({
             <div
               role="img"
               aria-label={`${restaurant?.displayName || 'Menu'} — ${table.name} ${dim.shortLabel}`}
-              className={`w-full rounded-xl shadow-lifted border border-black/10 overflow-hidden bg-white [&>svg]:w-full [&>svg]:h-auto [&>svg]:block ${
+              className={`w-full shadow-lifted border border-black/10 overflow-hidden bg-white [&>svg]:w-full [&>svg]:h-auto [&>svg]:block ${
                 config.format === 'A4_POSTER' ? 'max-w-[310px]' : 'max-w-[280px]'
               }`}
               dangerouslySetInnerHTML={{ __html: previewSvg }}

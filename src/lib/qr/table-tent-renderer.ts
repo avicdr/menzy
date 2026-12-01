@@ -230,12 +230,15 @@ function wrapTextLines(text: string, maxCharsPerLine: number, maxLines: number):
     const candidate = current ? `${current} ${word}` : word;
     if (candidate.length <= maxCharsPerLine) {
       current = candidate;
-    } else {
+    } else if (lines.length < maxLines - 1) {
       if (current) lines.push(current);
       current = word;
+    } else {
+      // Final allowed line: keep fitting words cleanly before overflowing
       if (lines.length === maxLines - 1) {
-        break;
+        current = candidate.slice(0, maxCharsPerLine).trimEnd();
       }
+      break;
     }
   }
   if (current && lines.length < maxLines) {
@@ -313,22 +316,20 @@ export function buildTableTentSvg(
   const cardClipId = `${rawPrefix}-cardClip`;
   const logoClipId = `${rawPrefix}-logoClip`;
 
-  const pad = Math.round(32 * scale);
-  const innerPad = Math.round(44 * scale);
+  // Uniform outer margin across all 4 edges (top, right, bottom, left) with sharp 90° page corners
+  const margin = Math.round(24 * scale);
+  const frameWidth = W - margin * 2;
+  const frameHeight = H - margin * 2;
   const hasBanner = Boolean(config.showBanner && ctx.coverDataUrl);
   const hasBoldHeader = Boolean(palette.headerBg) && !hasBanner;
-  const headerBandHeight = hasBanner
-    ? Math.round(145 * scale)
-    : hasBoldHeader
-    ? Math.round(148 * scale)
-    : 0;
+  const hasNfc = Boolean(config.showNfc);
+  const sectionGap = Math.round(14 * scale);
 
-  // Vertical cursor for clean balanced layout
-  let y = hasBanner
-    ? headerBandHeight + Math.round(34 * scale)
+  const headerBandHeight = hasBanner
+    ? Math.round((hasNfc && !isA4 ? 114 : 134) * scale)
     : hasBoldHeader
-    ? headerBandHeight + Math.round(32 * scale)
-    : Math.round(68 * scale);
+    ? Math.round((hasNfc && !isA4 ? 124 : 142) * scale)
+    : 0;
 
   const parts: string[] = [];
 
@@ -336,13 +337,13 @@ export function buildTableTentSvg(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${dim.mmWidth}mm" height="${dim.mmHeight}mm" viewBox="0 0 ${W} ${H}">`
   );
 
-  // Defs for embedded custom fonts + clipping banner & rounded logo
-  const logoSize = Math.round(52 * scale);
+  // Defs for embedded custom fonts + sharp page clip & rounded logo badge clip
+  const logoSize = Math.round((hasNfc && !isA4 ? 44 : 50) * scale);
   const logoY = hasBanner
-    ? headerBandHeight - Math.round(logoSize / 2)
+    ? margin + headerBandHeight - Math.round(logoSize / 2)
     : hasBoldHeader
-    ? Math.round(24 * scale)
-    : y;
+    ? margin + Math.round(18 * scale)
+    : margin + Math.round(20 * scale);
 
   const fontStyleBlock = ctx.embeddedFontCss
     ? `<style type="text/css"><![CDATA[${ctx.embeddedFontCss}]]></style>`
@@ -350,41 +351,41 @@ export function buildTableTentSvg(
 
   parts.push(`<defs>
     ${fontStyleBlock}
-    <clipPath id="${cardClipId}"><rect x="0" y="0" width="${W}" height="${H}" rx="${Math.round(24 * scale)}" /></clipPath>
-    <clipPath id="${logoClipId}"><rect x="${W / 2 - logoSize / 2}" y="${logoY}" width="${logoSize}" height="${logoSize}" rx="${Math.round(14 * scale)}" /></clipPath>
+    <clipPath id="${cardClipId}"><rect x="0" y="0" width="${W}" height="${H}" /></clipPath>
+    <clipPath id="${logoClipId}"><rect x="${W / 2 - logoSize / 2}" y="${logoY}" width="${logoSize}" height="${logoSize}" rx="${Math.round(12 * scale)}" /></clipPath>
   </defs>`);
 
-  // Card Base
+  // Card Base (sharp 90° page corners)
   parts.push(`<g clip-path="url(#${cardClipId})">`);
   parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="${escapeXml(palette.cardBg)}" />`);
 
-  // Subtle decorative border frame
-  if (!hasBanner && !hasBoldHeader) {
-    parts.push(
-      `<rect x="${pad}" y="${pad}" width="${W - pad * 2}" height="${H - pad * 2}" rx="${Math.round(18 * scale)}" fill="none" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(1.5 * scale)}" />`
-    );
-    parts.push(
-      `<rect x="${innerPad}" y="${innerPad}" width="${W - innerPad * 2}" height="${H - innerPad * 2}" rx="${Math.round(13 * scale)}" fill="none" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(0.8 * scale)}" stroke-opacity="0.65" />`
-    );
-  } else {
-    parts.push(
-      `<rect x="${Math.round(14 * scale)}" y="${Math.round(14 * scale)}" width="${W - Math.round(28 * scale)}" height="${H - Math.round(28 * scale)}" rx="${Math.round(18 * scale)}" fill="none" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(1.2 * scale)}" />`
-    );
-  }
-
-  // Optional Cover Banner Top Strip
+  // Optional Cover Banner / Bold Header Band positioned inside the uniform outer margin
   if (hasBanner && ctx.coverDataUrl) {
     parts.push(
-      `<image href="${escapeXml(ctx.coverDataUrl)}" x="0" y="0" width="${W}" height="${headerBandHeight}" preserveAspectRatio="xMidYMid slice" />`
+      `<image href="${escapeXml(ctx.coverDataUrl)}" x="${margin}" y="${margin}" width="${frameWidth}" height="${headerBandHeight}" preserveAspectRatio="xMidYMid slice" />`
     );
     parts.push(
-      `<rect x="0" y="0" width="${W}" height="${headerBandHeight}" fill="rgba(18, 14, 11, 0.32)" />`
+      `<rect x="${margin}" y="${margin}" width="${frameWidth}" height="${headerBandHeight}" fill="rgba(18, 14, 11, 0.30)" />`
     );
   } else if (hasBoldHeader && palette.headerBg) {
     parts.push(
-      `<rect x="0" y="0" width="${W}" height="${headerBandHeight}" fill="${escapeXml(palette.headerBg)}" />`
+      `<rect x="${margin}" y="${margin}" width="${frameWidth}" height="${headerBandHeight}" fill="${escapeXml(palette.headerBg)}" />`
     );
   }
+
+  // Uniform sharp-cornered page border on all 4 sides
+  parts.push(
+    `<rect x="${margin}" y="${margin}" width="${frameWidth}" height="${frameHeight}" fill="none" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(1.4 * scale)}" />`
+  );
+  if (!hasBanner && !hasBoldHeader) {
+    const innerInset = margin + Math.round(10 * scale);
+    parts.push(
+      `<rect x="${innerInset}" y="${innerInset}" width="${W - innerInset * 2}" height="${H - innerInset * 2}" fill="none" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(0.8 * scale)}" stroke-opacity="0.6" />`
+    );
+  }
+
+  // Track visual top Y carefully so gaps are symmetrical and predictable
+  let topY = margin + Math.round(20 * scale);
 
   // Logo / Monogram
   if (config.showLogo) {
@@ -392,7 +393,7 @@ export function buildTableTentSvg(
     const badgeFill = hasBoldHeader ? 'rgba(255,255,255,0.18)' : palette.accentColor;
     const badgeStroke = hasBanner ? palette.cardBg : 'none';
     parts.push(
-      `<rect x="${lx}" y="${logoY}" width="${logoSize}" height="${logoSize}" rx="${Math.round(14 * scale)}" fill="${escapeXml(badgeFill)}" stroke="${escapeXml(badgeStroke)}" stroke-width="${hasBanner ? Math.round(4 * scale) : 0}" />`
+      `<rect x="${lx}" y="${logoY}" width="${logoSize}" height="${logoSize}" rx="${Math.round(12 * scale)}" fill="${escapeXml(badgeFill)}" stroke="${escapeXml(badgeStroke)}" stroke-width="${hasBanner ? Math.round(3.5 * scale) : 0}" />`
     );
     if (ctx.logoDataUrl) {
       parts.push(
@@ -402,33 +403,40 @@ export function buildTableTentSvg(
       const initial = (ctx.restaurantName || 'M').trim().charAt(0).toUpperCase() || 'M';
       const initialColor = hasBoldHeader ? palette.headerTextColor || '#FFFFFF' : palette.accentFg;
       parts.push(
-        `<text x="${W / 2}" y="${logoY + logoSize * 0.67}" text-anchor="middle" fill="${escapeXml(initialColor)}" font-family="${escapeXml(headingFont)}" font-size="${Math.round(24 * scale)}" font-weight="700">${escapeXml(initial)}</text>`
+        `<text x="${W / 2}" y="${logoY + logoSize * 0.67}" text-anchor="middle" fill="${escapeXml(initialColor)}" font-family="${escapeXml(headingFont)}" font-size="${Math.round(22 * scale)}" font-weight="700">${escapeXml(initial)}</text>`
       );
     }
     if (!hasBanner && !hasBoldHeader) {
-      y += logoSize + Math.round(18 * scale);
+      topY = logoY + logoSize + Math.round(16 * scale);
     } else if (hasBanner) {
-      y = headerBandHeight + Math.round(logoSize / 2) + Math.round(22 * scale);
+      topY = logoY + logoSize + Math.round(16 * scale);
     }
+  } else if (hasBanner) {
+    topY = margin + headerBandHeight + Math.round(20 * scale);
   }
 
   // Restaurant Name
-  const nameFontSize = Math.round((ctx.restaurantName.length > 22 ? 20 : 25) * scale);
+  const nameFontSize = Math.round((ctx.restaurantName.length > 22 ? 19 : 23) * scale);
+  const nameCap = Math.round(nameFontSize * 0.74);
   if (hasBoldHeader && palette.headerTextColor) {
-    const nameY = config.showLogo ? logoY + logoSize + Math.round(36 * scale) : Math.round(78 * scale);
+    const nameY = config.showLogo
+      ? logoY + logoSize + Math.round(28 * scale)
+      : margin + Math.round(64 * scale);
     parts.push(
       `<text x="${W / 2}" y="${nameY}" text-anchor="middle" fill="${escapeXml(palette.headerTextColor)}" font-family="${escapeXml(headingFont)}" font-size="${nameFontSize}" font-weight="700" letter-spacing="-0.02em">${escapeXml(ctx.restaurantName)}</text>`
     );
     if (config.showSection && ctx.tableSection) {
       parts.push(
-        `<text x="${W / 2}" y="${nameY + Math.round(24 * scale)}" text-anchor="middle" fill="${escapeXml(palette.headerTextColor)}" fill-opacity="0.82" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(11 * scale)}" font-weight="600" letter-spacing="0.16em">${escapeXml(ctx.tableSection.toUpperCase())}</text>`
+        `<text x="${W / 2}" y="${nameY + Math.round(22 * scale)}" text-anchor="middle" fill="${escapeXml(palette.headerTextColor)}" fill-opacity="0.82" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(10.5 * scale)}" font-weight="600" letter-spacing="0.16em">${escapeXml(ctx.tableSection.toUpperCase())}</text>`
       );
     }
+    topY = margin + headerBandHeight + Math.round(18 * scale);
   } else {
+    const nameBaseline = topY + nameCap;
     parts.push(
-      `<text x="${W / 2}" y="${y + Math.round(18 * scale)}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" font-family="${escapeXml(headingFont)}" font-size="${nameFontSize}" font-weight="700" letter-spacing="-0.02em">${escapeXml(ctx.restaurantName)}</text>`
+      `<text x="${W / 2}" y="${nameBaseline}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" font-family="${escapeXml(headingFont)}" font-size="${nameFontSize}" font-weight="700" letter-spacing="-0.02em">${escapeXml(ctx.restaurantName)}</text>`
     );
-    y += Math.round(32 * scale);
+    topY = nameBaseline + Math.round(14 * scale);
   }
 
   // Table Badge Pill (Table 01 • Section)
@@ -436,70 +444,201 @@ export function buildTableTentSvg(
     config.showSection && ctx.tableSection && !hasBoldHeader
       ? `${ctx.tableName}  •  ${ctx.tableSection}`
       : ctx.tableName;
-  const pillFontSize = Math.round(16 * scale);
+  const pillFontSize = Math.round(14.5 * scale);
   const pillWidth = Math.min(
-    W - innerPad * 2 - Math.round(24 * scale),
-    Math.max(Math.round(150 * scale), Math.round(tableLabel.length * 11 * scale + 52 * scale))
+    frameWidth - Math.round(48 * scale),
+    Math.max(Math.round(150 * scale), Math.round(tableLabel.length * 10 * scale + 48 * scale))
   );
-  const pillHeight = Math.round(38 * scale);
-  const pillY = y + Math.round(8 * scale);
+  const pillHeight = Math.round(32 * scale);
+  const pillY = topY;
 
   parts.push(
-    `<rect x="${W / 2 - pillWidth / 2}" y="${pillY}" width="${pillWidth}" height="${pillHeight}" rx="${Math.round(19 * scale)}" fill="${escapeXml(palette.accentColor)}" />`
+    `<rect x="${W / 2 - pillWidth / 2}" y="${pillY}" width="${pillWidth}" height="${pillHeight}" rx="${Math.round(pillHeight / 2)}" fill="${escapeXml(palette.accentColor)}" />`
   );
   parts.push(
-    `<text x="${W / 2}" y="${pillY + Math.round(24 * scale)}" text-anchor="middle" fill="${escapeXml(palette.accentFg)}" font-family="${escapeXml(bodyFont)}" font-size="${pillFontSize}" font-weight="700" letter-spacing="0.02em">${escapeXml(tableLabel)}</text>`
+    `<text x="${W / 2}" y="${pillY + Math.round(pillHeight * 0.66)}" text-anchor="middle" fill="${escapeXml(palette.accentFg)}" font-family="${escapeXml(bodyFont)}" font-size="${pillFontSize}" font-weight="700" letter-spacing="0.02em">${escapeXml(tableLabel)}</text>`
   );
-  y = pillY + pillHeight + Math.round(28 * scale);
+  topY = pillY + pillHeight + Math.round(16 * scale);
 
-  // Headline & Subtitle
-  const headlineLines = wrapTextLines(config.headline || 'Scan to View Menu & Order', isA4 ? 32 : 28, 2);
-  const headlineSize = Math.round(20 * scale);
-  for (const line of headlineLines) {
+  // Headline & Subtitle (visual bounds tracking)
+  const headlineLines = wrapTextLines(config.headline || 'Scan to View Menu & Order', isA4 ? 34 : 30, 2);
+  const headlineSize = Math.round(19 * scale);
+  const headlineCap = Math.round(headlineSize * 0.74);
+  const headlineStep = Math.round(23 * scale);
+  for (let i = 0; i < headlineLines.length; i++) {
+    const baseline = topY + headlineCap + i * headlineStep;
     parts.push(
-      `<text x="${W / 2}" y="${y}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" font-family="${escapeXml(headingFont)}" font-size="${headlineSize}" font-weight="700">${escapeXml(line)}</text>`
+      `<text x="${W / 2}" y="${baseline}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" font-family="${escapeXml(headingFont)}" font-size="${headlineSize}" font-weight="700">${escapeXml(headlineLines[i])}</text>`
     );
-    y += Math.round(25 * scale);
   }
+  topY += headlineCap + Math.max(0, headlineLines.length - 1) * headlineStep + Math.round(4 * scale);
 
-  const subtitleLines = wrapTextLines(config.subtitle || '', isA4 ? 46 : 42, 2);
-  const subtitleSize = Math.round(12.5 * scale);
+  const subtitleLines = wrapTextLines(config.subtitle || '', isA4 ? 58 : 52, 2);
+  const subtitleSize = Math.round(11.5 * scale);
+  const subtitleCap = Math.round(subtitleSize * 0.74);
+  const subtitleStep = Math.round(15.5 * scale);
   if (subtitleLines.length > 0) {
-    y += Math.round(2 * scale);
-    for (const line of subtitleLines) {
+    topY += Math.round(8 * scale);
+    for (let i = 0; i < subtitleLines.length; i++) {
+      const baseline = topY + subtitleCap + i * subtitleStep;
       parts.push(
-        `<text x="${W / 2}" y="${y}" text-anchor="middle" fill="${escapeXml(palette.mutedColor)}" font-family="${escapeXml(bodyFont)}" font-size="${subtitleSize}" font-weight="500">${escapeXml(line)}</text>`
+        `<text x="${W / 2}" y="${baseline}" text-anchor="middle" fill="${escapeXml(palette.mutedColor)}" font-family="${escapeXml(bodyFont)}" font-size="${subtitleSize}" font-weight="500">${escapeXml(subtitleLines[i])}</text>`
       );
-      y += Math.round(17 * scale);
     }
+    topY += subtitleCap + (subtitleLines.length - 1) * subtitleStep + Math.round(3 * scale);
   }
 
-  // Reserve bottom space for steps, wifi, nfc spot, and mandatory Menzy logo footer so QR fits cleanly with zero overlap
-  const hasNfc = Boolean(config.showNfc);
-  const footerReserve =
-    Math.round(58 * scale) +
-    (config.showWifi && ctx.wifiSsid ? Math.round(44 * scale) : 0) +
-    (hasNfc ? Math.round(86 * scale) : 0) +
-    (config.showSteps ? Math.round(32 * scale) : 0);
+  // Build bottom stack from the uniform bottom border upward so top and bottom inner padding match identically
+  const bottomPad = Math.round(20 * scale);
+  let bottomCursor = H - margin - bottomPad;
 
-  const availableForQr = H - y - footerReserve - Math.round(22 * scale);
+  // 1. Mandatory Menzy Logo + Wordmark Footer Lockup
+  const menzyIconSize = Math.round(18 * scale);
+  const footerCenterY = bottomCursor - Math.round(menzyIconSize / 2);
+  const footerLockupParts: string[] = [];
+  {
+    const lockupGap = Math.round(8 * scale);
+    const labelText = 'POWERED BY MENZY';
+    const approxTextW = Math.round(labelText.length * 6.5 * scale);
+    const totalLockupW = menzyIconSize + lockupGap + approxTextW;
+    const lockupStartX = Math.round(W / 2 - totalLockupW / 2);
+
+    if (ctx.menzyLogoDataUrl) {
+      footerLockupParts.push(
+        `<image href="${escapeXml(ctx.menzyLogoDataUrl)}" x="${lockupStartX}" y="${Math.round(footerCenterY - menzyIconSize / 2)}" width="${menzyIconSize}" height="${menzyIconSize}" preserveAspectRatio="xMidYMid meet" />`
+      );
+    } else {
+      footerLockupParts.push(
+        `<rect x="${lockupStartX}" y="${Math.round(footerCenterY - menzyIconSize / 2)}" width="${menzyIconSize}" height="${menzyIconSize}" rx="${Math.round(5 * scale)}" fill="#B86D52" />`
+      );
+      footerLockupParts.push(
+        `<text x="${lockupStartX + Math.round(menzyIconSize / 2)}" y="${footerCenterY + Math.round(4 * scale)}" text-anchor="middle" fill="#FFFFFF" font-family="${escapeXml(headingFont)}" font-size="${Math.round(10 * scale)}" font-weight="700">M</text>`
+      );
+    }
+    footerLockupParts.push(
+      `<text x="${lockupStartX + menzyIconSize + lockupGap}" y="${footerCenterY + Math.round(3.5 * scale)}" text-anchor="start" fill="${escapeXml(palette.mutedColor)}" fill-opacity="0.88" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(9.5 * scale)}" font-weight="700" letter-spacing="0.18em">${labelText}</text>`
+    );
+  }
+  bottomCursor -= menzyIconSize + sectionGap;
+
+  // 2. Optional Free Wi-Fi Pill
+  const wifiParts: string[] = [];
+  if (config.showWifi && ctx.wifiSsid) {
+    const wifiText = ctx.wifiPassword
+      ? `Free Wi-Fi: ${ctx.wifiSsid}  •  Pass: ${ctx.wifiPassword}`
+      : `Free Wi-Fi: ${ctx.wifiSsid}`;
+    const wifiW = Math.min(
+      frameWidth - Math.round(48 * scale),
+      Math.max(Math.round(200 * scale), Math.round(wifiText.length * 6.4 * scale + 32 * scale))
+    );
+    const wifiH = Math.round(24 * scale);
+    const wifiTopY = bottomCursor - wifiH;
+    wifiParts.push(
+      `<rect x="${W / 2 - wifiW / 2}" y="${wifiTopY}" width="${wifiW}" height="${wifiH}" rx="${Math.round(wifiH / 2)}" fill="${escapeXml(palette.surfaceBg)}" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(1 * scale)}" />`
+    );
+    wifiParts.push(
+      `<text x="${W / 2}" y="${wifiTopY + Math.round(wifiH * 0.67)}" text-anchor="middle" fill="${escapeXml(palette.mutedColor)}" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(10 * scale)}" font-weight="600">${escapeXml(wifiText)}</text>`
+    );
+    bottomCursor = wifiTopY - sectionGap;
+  }
+
+  // 3. Optional NFC Sticker Target Button (strictly 2.5 cm / 25 mm physical diameter)
+  const nfcParts: string[] = [];
+  if (hasNfc) {
+    const nfcDiameterUnits = (25 / dim.mmWidth) * W;
+    const nfcRadius = Number((nfcDiameterUnits / 2).toFixed(2));
+    const iconScale = nfcRadius / 50; // Keeps internal waves/typography proportional at exact 25mm on both Stand and A4
+    const nfcPromptText = config.nfcPrompt?.trim() || 'Tap Your Phone Here to Open The Menu';
+    const promptSize = Math.round(11 * scale);
+    const promptCap = Math.round(promptSize * 0.75);
+
+    const promptBaseline = bottomCursor;
+    const circleBottom = promptBaseline - promptCap - Math.round(8 * scale);
+    const nfcCenterY = Number((circleBottom - nfcRadius).toFixed(2));
+    const nfcTop = nfcCenterY - nfcRadius;
+
+    nfcParts.push(`<!-- NFC Tap Button (25mm / 2.5cm diameter) -->`);
+    nfcParts.push(`<g id="${rawPrefix}-nfc-spot" data-nfc-diameter-mm="25">`);
+    // Outer 2.5 cm dashed placement ring
+    nfcParts.push(
+      `<circle cx="${W / 2}" cy="${nfcCenterY}" r="${nfcRadius}" fill="${palette.isDark ? 'rgba(255,255,255,0.06)' : palette.surfaceBg}" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Number((1.8 * iconScale).toFixed(2))}" stroke-dasharray="${Number((5 * iconScale).toFixed(1))} ${Number((3.5 * iconScale).toFixed(1))}" />`
+    );
+    // Inner guide ring
+    nfcParts.push(
+      `<circle cx="${W / 2}" cy="${nfcCenterY}" r="${Number((nfcRadius * 0.84).toFixed(2))}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Number((0.9 * iconScale).toFixed(2))}" stroke-opacity="0.32" />`
+    );
+
+    // Subtle inward quadrant ticks right on the 2.5 cm perimeter (no protrusion outside circle bounds)
+    const nfcCx = W / 2;
+    const tickIn = Number((4.5 * iconScale).toFixed(2));
+    nfcParts.push(
+      `<path d="M ${nfcCx} ${nfcCenterY - nfcRadius} V ${nfcCenterY - nfcRadius + tickIn} M ${nfcCx} ${nfcCenterY + nfcRadius} V ${nfcCenterY + nfcRadius - tickIn} M ${nfcCx - nfcRadius} ${nfcCenterY} H ${nfcCx - nfcRadius + tickIn} M ${nfcCx + nfcRadius} ${nfcCenterY} H ${nfcCx + nfcRadius - tickIn}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Number((1.2 * iconScale).toFixed(2))}" stroke-opacity="0.6" />`
+    );
+
+    // Contactless wave icon centered inside upper half + crisp NFC label
+    const waveCenterY = nfcCenterY - 7 * iconScale;
+    for (const arc of [
+      { dx: -8, ry: 5.5, r: 7 },
+      { dx: -2, ry: 11, r: 14 },
+      { dx: 4, ry: 16.5, r: 21 },
+    ]) {
+      const ax = Number((nfcCx + arc.dx * iconScale).toFixed(2));
+      const ary = Number((arc.ry * iconScale).toFixed(2));
+      const ar = Number((arc.r * iconScale).toFixed(2));
+      nfcParts.push(
+        `<path d="M ${ax} ${Number((waveCenterY - ary).toFixed(2))} A ${ar} ${ar} 0 0 1 ${ax} ${Number((waveCenterY + ary).toFixed(2))}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Number((2.2 * iconScale).toFixed(2))}" stroke-linecap="round" />`
+      );
+    }
+    nfcParts.push(
+      `<text x="${nfcCx}" y="${Number((nfcCenterY + 24 * iconScale).toFixed(2))}" text-anchor="middle" fill="${escapeXml(palette.accentColor)}" font-family="${escapeXml(bodyFont)}" font-size="${Number((9.5 * iconScale).toFixed(1))}" font-weight="700" letter-spacing="0.18em">NFC</text>`
+    );
+
+    // Instruction prompt positioned directly beneath the 2.5 cm circle
+    nfcParts.push(
+      `<text x="${W / 2}" y="${promptBaseline}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" font-family="${escapeXml(bodyFont)}" font-size="${promptSize}" font-weight="700" letter-spacing="0.01em">${escapeXml(nfcPromptText)}</text>`
+    );
+    nfcParts.push(`</g>`);
+
+    bottomCursor = Math.floor(nfcTop) - sectionGap;
+  }
+
+  // 4. Optional 3-Step Cue
+  const stepParts: string[] = [];
+  if (config.showSteps) {
+    const stepSize = Math.round(11 * scale);
+    const stepCap = Math.round(stepSize * 0.75);
+    const steps = hasNfc
+      ? ['01  Scan or Tap', '02  Explore Menu', '03  Order at Table']
+      : ['01  Scan QR', '02  Explore Menu', '03  Order at Table'];
+    const stepText = steps.join('    •    ');
+    stepParts.push(
+      `<text x="${W / 2}" y="${bottomCursor}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" fill-opacity="0.82" font-family="${escapeXml(bodyFont)}" font-size="${stepSize}" font-weight="600" letter-spacing="0.03em">${escapeXml(stepText)}</text>`
+    );
+    bottomCursor -= stepCap + sectionGap;
+  }
+
+  // Center QR Box cleanly in [qrAreaTop, qrAreaBottom] so top & bottom gaps match identically
+  const brLen = Math.round(20 * scale);
+  const brOff = Math.round(7 * scale);
+  const brStroke = Math.round(2.8 * scale);
+  const qrAreaTop = topY + sectionGap;
+  const qrAreaBottom = bottomCursor;
+  const availableForQrOuter = Math.max(Math.round(140 * scale), qrAreaBottom - qrAreaTop);
+  const maxQrBoxSize = Math.round((isA4 ? 380 : 256) * scale);
   const qrBoxSize = Math.max(
-    Math.round(175 * scale),
-    Math.min(Math.round((isA4 ? 330 : 255) * scale), availableForQr)
+    Math.round(140 * scale),
+    Math.min(maxQrBoxSize, availableForQrOuter - brOff * 2)
   );
   const qrBoxX = W / 2 - qrBoxSize / 2;
-  const qrBoxY = y + Math.max(Math.round(8 * scale), Math.round((availableForQr - qrBoxSize) / 2));
-  const qrInnerPad = Math.round(16 * scale);
+  const qrBoxY = Math.round(qrAreaTop + (availableForQrOuter - qrBoxSize) / 2);
+  const qrInnerPad = Math.round(14 * scale);
 
   // Crisp QR Card + Subtle Viewfinder Corner Brackets
   parts.push(
-    `<rect x="${qrBoxX}" y="${qrBoxY}" width="${qrBoxSize}" height="${qrBoxSize}" rx="${Math.round(20 * scale)}" fill="${escapeXml(palette.qrFrameBg)}" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(1.5 * scale)}" />`
+    `<rect x="${qrBoxX}" y="${qrBoxY}" width="${qrBoxSize}" height="${qrBoxSize}" rx="${Math.round(18 * scale)}" fill="${escapeXml(palette.qrFrameBg)}" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(1.5 * scale)}" />`
   );
 
   // 4 Viewfinder Accent Corners
-  const brLen = Math.round(22 * scale);
-  const brOff = Math.round(8 * scale);
-  const brStroke = Math.round(3 * scale);
   const x1 = qrBoxX - brOff;
   const y1 = qrBoxY - brOff;
   const x2 = qrBoxX + qrBoxSize + brOff;
@@ -538,113 +677,7 @@ export function buildTableTentSvg(
     }
   }
 
-  let bottomY = qrBoxY + qrBoxSize + Math.round(26 * scale);
-
-  // Optional 3-step guest cue
-  if (config.showSteps) {
-    const steps = hasNfc
-      ? ['01  Scan or Tap', '02  Explore Menu', '03  Order at Table']
-      : ['01  Scan QR', '02  Explore Menu', '03  Order at Table'];
-    const stepText = steps.join('    •    ');
-    parts.push(
-      `<text x="${W / 2}" y="${bottomY}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" fill-opacity="0.82" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(11.5 * scale)}" font-weight="600" letter-spacing="0.03em">${escapeXml(stepText)}</text>`
-    );
-    bottomY += Math.round(28 * scale);
-  }
-
-  // Optional NFC Sticker Placement Spot & "Tap Your Phone Here to Open The Menu"
-  if (hasNfc) {
-    const nfcRadius = Math.round(23 * scale);
-    const nfcCenterY = bottomY + nfcRadius + Math.round(2 * scale);
-    const nfcPromptText = config.nfcPrompt?.trim() || 'Tap Your Phone Here to Open The Menu';
-
-    parts.push(`<!-- NFC Sticker Placement Spot -->`);
-    parts.push(`<g id="${rawPrefix}-nfc-spot">`);
-    // Outer dashed placement ring for physical 25-30mm NFC sticker
-    parts.push(
-      `<circle cx="${W / 2}" cy="${nfcCenterY}" r="${nfcRadius}" fill="${palette.isDark ? 'rgba(255,255,255,0.05)' : palette.surfaceBg}" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Math.round(1.6 * scale)}" stroke-dasharray="${Math.round(4 * scale)} ${Math.round(3 * scale)}" />`
-    );
-    // Inner concentric guide ring
-    parts.push(
-      `<circle cx="${W / 2}" cy="${nfcCenterY}" r="${Math.round(nfcRadius * 0.72)}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Math.round(0.8 * scale)}" stroke-opacity="0.32" />`
-    );
-
-    // Alignment target crosshair tick marks at 4 quadrants
-    const nfcCx = W / 2;
-    const tick = Math.round(4 * scale);
-    const inTick = Math.round(1 * scale);
-    parts.push(
-      `<path d="M ${nfcCx} ${nfcCenterY - nfcRadius - tick} V ${nfcCenterY - nfcRadius + inTick} M ${nfcCx} ${nfcCenterY + nfcRadius - inTick} V ${nfcCenterY + nfcRadius + tick} M ${nfcCx - nfcRadius - tick} ${nfcCenterY} H ${nfcCx - nfcRadius + inTick} M ${nfcCx + nfcRadius - inTick} ${nfcCenterY} H ${nfcCx + nfcRadius + tick}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Math.round(1 * scale)}" stroke-opacity="0.55" />`
-    );
-
-    // Contactless radio wave arcs inside center of placement circle
-    for (const arc of [
-      { dx: -6, ry: 4, r: 5 },
-      { dx: -2, ry: 8, r: 10 },
-      { dx: 3, ry: 12, r: 15 },
-    ]) {
-      const ax = nfcCx + Math.round(arc.dx * scale);
-      const ary = Math.round(arc.ry * scale);
-      const ar = Math.round(arc.r * scale);
-      parts.push(
-        `<path d="M ${ax} ${nfcCenterY - ary} A ${ar} ${ar} 0 0 1 ${ax} ${nfcCenterY + ary}" fill="none" stroke="${escapeXml(palette.accentColor)}" stroke-width="${Math.round(1.6 * scale)}" stroke-linecap="round" />`
-      );
-    }
-
-    // Instruction prompt placed directly below the circle (unobstructed when sticker is applied)
-    const promptY = nfcCenterY + nfcRadius + Math.round(15 * scale);
-    parts.push(
-      `<text x="${W / 2}" y="${promptY}" text-anchor="middle" fill="${escapeXml(palette.textColor)}" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(11 * scale)}" font-weight="700" letter-spacing="0.01em">${escapeXml(nfcPromptText)}</text>`
-    );
-    parts.push(`</g>`);
-
-    bottomY = promptY + Math.round(28 * scale);
-  }
-
-  // Optional Free Wi-Fi Pill
-  if (config.showWifi && ctx.wifiSsid) {
-    const wifiText = ctx.wifiPassword
-      ? `Free Wi-Fi: ${ctx.wifiSsid}  •  Pass: ${ctx.wifiPassword}`
-      : `Free Wi-Fi: ${ctx.wifiSsid}`;
-    const wifiW = Math.min(
-      W - innerPad * 2 - Math.round(24 * scale),
-      Math.max(Math.round(210 * scale), Math.round(wifiText.length * 6.8 * scale + 36 * scale))
-    );
-    const wifiH = Math.round(28 * scale);
-    parts.push(
-      `<rect x="${W / 2 - wifiW / 2}" y="${bottomY - Math.round(18 * scale)}" width="${wifiW}" height="${wifiH}" rx="${Math.round(14 * scale)}" fill="${escapeXml(palette.surfaceBg)}" stroke="${escapeXml(palette.borderColor)}" stroke-width="${Math.round(1 * scale)}" />`
-    );
-    parts.push(
-      `<text x="${W / 2}" y="${bottomY}" text-anchor="middle" fill="${escapeXml(palette.mutedColor)}" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(10.5 * scale)}" font-weight="600">${escapeXml(wifiText)}</text>`
-    );
-    bottomY += Math.round(30 * scale);
-  }
-
-  // Mandatory Menzy Logo + Wordmark Footer Lockup on every printed QR
-  const footerCenterY = Math.max(bottomY + Math.round(8 * scale), H - Math.round(58 * scale));
-  const menzyIconSize = Math.round(20 * scale);
-  const lockupGap = Math.round(8 * scale);
-  const labelText = 'POWERED BY MENZY';
-  const approxTextW = Math.round(labelText.length * 6.6 * scale);
-  const totalLockupW = menzyIconSize + lockupGap + approxTextW;
-  const lockupStartX = Math.round(W / 2 - totalLockupW / 2);
-
-  if (ctx.menzyLogoDataUrl) {
-    parts.push(
-      `<image href="${escapeXml(ctx.menzyLogoDataUrl)}" x="${lockupStartX}" y="${Math.round(footerCenterY - menzyIconSize / 2)}" width="${menzyIconSize}" height="${menzyIconSize}" preserveAspectRatio="xMidYMid meet" />`
-    );
-  } else {
-    parts.push(
-      `<rect x="${lockupStartX}" y="${Math.round(footerCenterY - menzyIconSize / 2)}" width="${menzyIconSize}" height="${menzyIconSize}" rx="${Math.round(5 * scale)}" fill="#B86D52" />`
-    );
-    parts.push(
-      `<text x="${lockupStartX + Math.round(menzyIconSize / 2)}" y="${footerCenterY + Math.round(4 * scale)}" text-anchor="middle" fill="#FFFFFF" font-family="${escapeXml(headingFont)}" font-size="${Math.round(11 * scale)}" font-weight="700">M</text>`
-    );
-  }
-  parts.push(
-    `<text x="${lockupStartX + menzyIconSize + lockupGap}" y="${footerCenterY + Math.round(3.5 * scale)}" text-anchor="start" fill="${escapeXml(palette.mutedColor)}" fill-opacity="0.88" font-family="${escapeXml(bodyFont)}" font-size="${Math.round(9.8 * scale)}" font-weight="700" letter-spacing="0.18em">${labelText}</text>`
-  );
-
+  parts.push(...stepParts, ...nfcParts, ...wifiParts, ...footerLockupParts);
   parts.push(`</g></svg>`);
   return parts.join('');
 }
@@ -882,20 +915,22 @@ export function openPrintSheetForTents(
       background: #fff;
       display: grid;
       grid-template-columns: 105mm 105mm;
-      grid-template-rows: 148.5mm 148.5mm;
+      grid-template-rows: 148mm 148mm;
+      align-content: center;
+      justify-content: center;
       page-break-after: always;
       break-after: page;
     }
     .stand-cell {
       width: 105mm;
-      height: 148.5mm;
+      height: 148mm;
       display: flex;
       align-items: center;
       justify-content: center;
       border: 0.25mm dashed rgba(0, 0, 0, 0.18);
-      padding: 2mm;
+      padding: 0;
     }
-    .stand-cell svg { width: 101mm; height: 144mm; display: block; }
+    .stand-cell svg { width: 105mm; height: 148mm; display: block; }
     @media print {
       html, body { background: #fff; }
       .a4-page, .stand-sheet { margin: 0; }
