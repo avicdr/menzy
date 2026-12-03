@@ -711,9 +711,6 @@ export function OrdersManagementView({
       if (activeSubTab === 'live') {
         loadLiveOrders(liveOrdersLoaded || liveOrdersRef.current.length > 0);
         const interval = setInterval(() => {
-          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-            return;
-          }
           loadLiveOrders(true);
         }, 8000);
         const handleVisibilityChange = () => {

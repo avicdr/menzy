@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Flame,
   Volume2,
+  WifiOff,
   Eye,
   X,
   Sparkles,
@@ -85,6 +86,16 @@ function playOrderChime() {
   }
 }
 
+function showTerminalNotification(title: string, body: string, tag: string) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+
+  new Notification(title, {
+    body,
+    tag,
+    icon: '/icon.png',
+  });
+}
+
 export default function StaffOrderPortalPage() {
   const router = useRouter();
   const { t } = useManagementLanguage();
@@ -106,6 +117,8 @@ export default function StaffOrderPortalPage() {
   const [serviceCalls, setServiceCalls] = useState<any[]>([]);
   const [resolvingCallId, setResolvingCallId] = useState<string | null>(null);
   const previousCallCount = useRef(0);
+  const knownOrderIdsRef = useRef<Set<string>>(new Set());
+  const knownCallIdsRef = useRef<Set<string>>(new Set());
   const restaurantDataRef = useRef<any>(null);
   restaurantDataRef.current = restaurantData;
   const ordersRef = useRef<any[]>([]);
@@ -119,6 +132,9 @@ export default function StaffOrderPortalPage() {
 
   // Sound settings
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>('default');
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
   const soundEnabledRef = useRef(false);
   soundEnabledRef.current = soundEnabled;
   const previousPlacedCount = useRef(0);
@@ -137,7 +153,46 @@ export default function StaffOrderPortalPage() {
       const savedSound = localStorage.getItem('dishora_order_sound_enabled');
       if (savedSound === 'true') setSoundEnabled(true);
     } catch { }
+    setNotificationPermission(
+      typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
+    );
+    setIsOnline(navigator.onLine);
   }, []);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const enableTerminalAlerts = async () => {
+    setSoundEnabled(true);
+    playOrderChime();
+    try {
+      localStorage.setItem('dishora_order_sound_enabled', 'true');
+    } catch { }
+
+    if (typeof Notification === 'undefined') {
+      setNotificationPermission('unsupported');
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+    if (permission === 'granted') {
+      showTerminalNotification(
+        'Menzy terminal alerts are on',
+        'New orders and table calls will appear here while this terminal is open.',
+        'menzy-alerts-enabled'
+      );
+    }
+  };
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -166,6 +221,8 @@ export default function StaffOrderPortalPage() {
     hasThemeRef.current = Boolean(cachedPayload.restaurantTheme);
     previousPlacedCount.current = cachedOrders.filter((o: any) => o.status === 'PLACED').length;
     previousCallCount.current = cachedCalls.length;
+    knownOrderIdsRef.current = new Set(cachedOrders.map((order: any) => order.id));
+    knownCallIdsRef.current = new Set(cachedCalls.map((call: any) => call.id));
 
     setRestaurantData(cachedPayload);
     setOrders(cachedOrders);
@@ -247,6 +304,8 @@ export default function StaffOrderPortalPage() {
           recentlyUpdatedRef.current.clear();
           previousPlacedCount.current = 0;
           previousCallCount.current = 0;
+          knownOrderIdsRef.current.clear();
+          knownCallIdsRef.current.clear();
         } else {
           const prevOrders = ordersRef.current;
           const now = Date.now();
@@ -314,18 +373,43 @@ export default function StaffOrderPortalPage() {
         setOrders(merged);
         setError(null);
 
-        // Detect new incoming orders and trigger audio chime
+        // Track IDs instead of counts so a replacement ticket can never be hidden by an equal count.
+        const newPlacedOrders = fetchedOrders.filter(
+          (order: any) => order.status === 'PLACED' && !knownOrderIdsRef.current.has(order.id)
+        );
         const placedCount = fetchedOrders.filter((o: any) => o.status === 'PLACED').length;
-        if (placedCount > previousPlacedCount.current && soundEnabledRef.current) {
+        if (newPlacedOrders.length > 0 && soundEnabledRef.current) {
           playOrderChime();
         }
+        if (newPlacedOrders.length > 0) {
+          const firstOrder = newPlacedOrders[0];
+          showTerminalNotification(
+            newPlacedOrders.length === 1
+              ? `New order #${firstOrder.orderNumber}`
+              : `${newPlacedOrders.length} new orders`,
+            newPlacedOrders.length === 1
+              ? `${firstOrder.table?.name || 'Table'} · ${firstOrder.items?.length || 0} items`
+              : 'Open the Menzy terminal to review the new tickets.',
+            `menzy-orders-${newPlacedOrders.map((order: any) => order.id).join('-')}`
+          );
+        }
+        knownOrderIdsRef.current = new Set(fetchedOrders.map((order: any) => order.id));
         previousPlacedCount.current = placedCount;
 
         if (Array.isArray(data.calls)) {
           setServiceCalls(activeCalls);
-          if (activeCalls.length > previousCallCount.current && soundEnabledRef.current) {
+          const newCalls = activeCalls.filter((call: any) => !knownCallIdsRef.current.has(call.id));
+          if (newCalls.length > 0 && soundEnabledRef.current) {
             playOrderChime();
           }
+          for (const call of newCalls) {
+            showTerminalNotification(
+              `${call.tableName || 'Table'} needs service`,
+              call.callType === 'BILL' ? 'Bill requested' : call.callType === 'WATER' ? 'Water requested' : call.callType === 'CUTLERY' ? 'Cutlery requested' : 'Waiter requested',
+              `menzy-call-${call.id}`
+            );
+          }
+          knownCallIdsRef.current = new Set(activeCalls.map((call: any) => call.id));
           previousCallCount.current = activeCalls.length;
         }
 
@@ -333,9 +417,11 @@ export default function StaffOrderPortalPage() {
         if (data.restaurantId) {
           syncCachedTablesActiveOrderCounts(data.restaurantId, merged);
         }
+        setLastSyncedAt(new Date());
       }
     } catch (err: any) {
       console.error('Fetch orders error:', err);
+      setError('Live sync is temporarily unavailable. Orders shown may be out of date.');
     } finally {
       inFlightPollRef.current = false;
       setLoading(false);
@@ -386,11 +472,8 @@ export default function StaffOrderPortalPage() {
     if (subscriptionPaused) return;
     fetchOrders();
 
-    // Visibility-aware 4-second polling loop with overlap guard
+    // Keep polling while hidden so browser notifications can still surface new work.
     const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        return;
-      }
       fetchOrders();
     }, 4000);
 
@@ -751,6 +834,51 @@ export default function StaffOrderPortalPage() {
           </button>
         </div>
       </header>
+
+      <div
+        aria-live="polite"
+        className="px-4 sm:px-6 py-2 bg-[#100B08] border-b border-espresso-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+      >
+        <div className="flex items-center gap-2 text-taupe-300">
+          {isOnline ? (
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]" />
+          ) : (
+            <WifiOff className="w-3.5 h-3.5 text-rose-400" />
+          )}
+          <span className={`font-semibold ${isOnline ? 'text-emerald-300' : 'text-rose-300'}`}>
+            {isOnline ? 'Live sync connected' : 'Terminal offline'}
+          </span>
+          <span className="text-taupe-600">•</span>
+          <span className="font-mono text-taupe-400">
+            {lastSyncedAt
+              ? `Updated ${lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+              : 'Connecting…'}
+          </span>
+        </div>
+
+        {notificationPermission === 'denied' && (
+          <span className="inline-flex items-center gap-1.5 text-amber-300 font-semibold">
+            <AlertCircle className="w-3.5 h-3.5" />
+            Desktop alerts blocked in browser settings
+          </span>
+        )}
+        {notificationPermission !== 'denied' && (!soundEnabled || notificationPermission !== 'granted') && (
+          <button
+            type="button"
+            onClick={enableTerminalAlerts}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 text-espresso-950 hover:bg-amber-300 font-bold transition-colors active:scale-[0.98]"
+          >
+            <Bell className="w-3.5 h-3.5" />
+            Enable order &amp; table alerts
+          </button>
+        )}
+        {soundEnabled && notificationPermission === 'granted' && (
+          <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            Sound and desktop alerts enabled
+          </span>
+        )}
+      </div>
 
       {/* Error Banner if any */}
       {error && (
